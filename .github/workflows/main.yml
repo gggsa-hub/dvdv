@@ -1,1 +1,47 @@
 name: Build ProStudioTablet IPA (Sideloadly)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build Unsigned iOS App (.app)
+        run: |
+          xcodebuild \
+            -project ProStudioTablet.xcodeproj \
+            -scheme ProStudioTablet \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package .ipa for Sideloadly
+        run: |
+          rm -rf Payload ProStudioTablet.ipa
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/ProStudioTablet.app Payload/
+          zip -r ProStudioTablet.ipa Payload
+          ls -lh ProStudioTablet.ipa
+
+      - name: Upload ProStudioTablet.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProStudioTablet-iPad-IPA
+          path: ProStudioTablet.ipa
+          retention-days: 30
